@@ -1,0 +1,27 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "PickLand",
+  "outputfilename": "PickLand",
+  "frontend:install": "pnpm install",
+  "frontend:build": "pnpm run build",
+  "frontend:dev:watcher": "pnpm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "landers",
+    "email": "liaorenj@gmail.com"
+  },
+  "info": {
+    "productName": "PickLand",
+    "productVersion": "1.0.0",
+    "copyright": "Copyright © 2024, landers",
+    "comments": "通用工具版本管理器"
+  },
+  "nsisType": "multiple",
+  "obfuscated": false,
+  "garbleargs": "",
+  "wailsjsdir": "./frontend",
+  "version": "v2",
+  "debounceMS": 20,
+  "devServer": "localhost:34115",
+  "frontendDevServerURL": "http://localhost:5173"
+}
