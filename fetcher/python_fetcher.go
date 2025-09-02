@@ -58,6 +58,11 @@ func (p *PythonVersionFetcher) FetchVersions() ([]string, error) {
 	return p.parseVersionsFromHTML(string(body)), nil
 }
 
+// SetHTTPClient 设置HTTP客户端
+func (p *PythonVersionFetcher) SetHTTPClient(client HTTPClient) {
+	p.httpClient = client
+}
+
 // parseVersionsFromHTML 从HTML页面解析版本信息
 func (p *PythonVersionFetcher) parseVersionsFromHTML(html string) []string {
 	// 匹配版本目录链接，格式如: <a href="3.12.1/">3.12.1/</a>

@@ -1,5 +1,5 @@
 import { Card, CardBody, Button, Chip, Divider } from '@heroui/react'
-import { Download, Trash2, RotateCcw, ExternalLink } from 'lucide-react'
+import { Download, Trash2, RotateCcw, ExternalLink, Power, Settings } from 'lucide-react'
 import 'devicon/devicon.min.css'
 import { useState, useEffect } from 'react'
 
@@ -8,7 +8,9 @@ function ToolDetail({
     selectedToolState, 
     onInstallOpen, 
     onSwitch, 
-    onUninstall 
+    onUninstall,
+    onDeactivate,
+    onConfigOpen 
 }) {
     // 动画状态管理
     const [isVisible, setIsVisible] = useState(false)
@@ -86,7 +88,16 @@ function ToolDetail({
                                 </Chip>
                             </div>
                         </div>
-                    </div>
+                </div>
+                <div className="flex space-x-2">
+                    <Button
+                        color="default"
+                        variant="flat"
+                        startContent={<Settings className="w-4 h-4" />}
+                        onPress={() => onConfigOpen && onConfigOpen(selectedTool)}
+                    >
+                        配置
+                    </Button>
                     <Button
                         color="primary"
                         startContent={<Download className="w-4 h-4" />}
@@ -94,6 +105,7 @@ function ToolDetail({
                     >
                         安装版本
                     </Button>
+                </div>
                 </div>
 
                 <Divider className="my-6" />
@@ -129,16 +141,27 @@ function ToolDetail({
                                                         切换
                                                     </Button>
                                                 )}
-                                                <Button
-                                                    size="sm"
-                                                    color="danger"
-                                                    variant="flat"
-                                                    startContent={<Trash2 className="w-3 h-3" />}
-                                                    onPress={() => onUninstall(version)}
-                                                    isDisabled={selectedToolState.current === version}
-                                                >
-                                                    卸载
-                                                </Button>
+                                                {selectedToolState.current === version ? (
+                                                    <Button
+                                                        size="sm"
+                                                        color="warning"
+                                                        variant="flat"
+                                                        startContent={<Power className="w-3 h-3" />}
+                                                        onPress={onDeactivate}
+                                                    >
+                                                        停用
+                                                    </Button>
+                                                ) : (
+                                                    <Button
+                                                        size="sm"
+                                                        color="danger"
+                                                        variant="flat"
+                                                        startContent={<Trash2 className="w-3 h-3" />}
+                                                        onPress={() => onUninstall(version)}
+                                                    >
+                                                        卸载
+                                                    </Button>
+                                                )}
                                             </div>
                                         </div>
                                     </CardBody>

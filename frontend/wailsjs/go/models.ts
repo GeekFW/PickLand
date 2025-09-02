@@ -1,8 +1,28 @@
 export namespace main {
 	
+	export class ProxyConfig {
+	    enabled: boolean;
+	    host: string;
+	    port: string;
+	    username: string;
+	    password: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ProxyConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.host = source["host"];
+	        this.port = source["port"];
+	        this.username = source["username"];
+	        this.password = source["password"];
+	    }
+	}
 	export class Settings {
 	    toolsPath: string;
-	    proxy: string;
+	    proxy: ProxyConfig;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -11,8 +31,26 @@ export namespace main {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.toolsPath = source["toolsPath"];
-	        this.proxy = source["proxy"];
+	        this.proxy = this.convertValues(source["proxy"], ProxyConfig);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class ToolState {
 	    installed: string[];
@@ -80,6 +118,7 @@ export namespace main {
 	        this.status = source["status"];
 	    }
 	}
+	
 	
 	export class Tool {
 	    name: string;

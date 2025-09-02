@@ -6,8 +6,20 @@ export function AddToPath() {
   return window['go']['main']['App']['AddToPath']();
 }
 
+export function CancelDownload(arg1) {
+  return window['go']['main']['App']['CancelDownload'](arg1);
+}
+
+export function CheckAdminPrivilege() {
+  return window['go']['main']['App']['CheckAdminPrivilege']();
+}
+
 export function CheckPathEnvironment() {
   return window['go']['main']['App']['CheckPathEnvironment']();
+}
+
+export function DeactivateVersion(arg1) {
+  return window['go']['main']['App']['DeactivateVersion'](arg1);
 }
 
 export function GetAppState() {
@@ -38,6 +50,14 @@ export function GetInstalledVersions(arg1) {
   return window['go']['main']['App']['GetInstalledVersions'](arg1);
 }
 
+export function GetMirrors(arg1) {
+  return window['go']['main']['App']['GetMirrors'](arg1);
+}
+
+export function GetProxyConfig() {
+  return window['go']['main']['App']['GetProxyConfig']();
+}
+
 export function GetSettings() {
   return window['go']['main']['App']['GetSettings']();
 }
@@ -50,8 +70,12 @@ export function GetTools() {
   return window['go']['main']['App']['GetTools']();
 }
 
-export function InstallVersion(arg1, arg2, arg3) {
-  return window['go']['main']['App']['InstallVersion'](arg1, arg2, arg3);
+export function InstallVersion(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['InstallVersion'](arg1, arg2, arg3, arg4);
+}
+
+export function IsRunningAsAdmin() {
+  return window['go']['main']['App']['IsRunningAsAdmin']();
 }
 
 export function IsVersionInstalled(arg1, arg2) {
@@ -66,12 +90,20 @@ export function SetProxy(arg1) {
   return window['go']['main']['App']['SetProxy'](arg1);
 }
 
+export function SetProxyConfig(arg1) {
+  return window['go']['main']['App']['SetProxyConfig'](arg1);
+}
+
 export function SwitchVersion(arg1, arg2) {
   return window['go']['main']['App']['SwitchVersion'](arg1, arg2);
 }
 
 export function UninstallVersion(arg1, arg2) {
   return window['go']['main']['App']['UninstallVersion'](arg1, arg2);
+}
+
+export function UpdateMirrors(arg1, arg2) {
+  return window['go']['main']['App']['UpdateMirrors'](arg1, arg2);
 }
 
 export function UpdateSettings(arg1) {

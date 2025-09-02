@@ -1,8 +1,9 @@
 package downloader
 
 import (
+	"context"
 	"fmt"
-	"os"
+	"net/http"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -28,7 +29,7 @@ func (pd *PythonDownloader) Supports(tool string) bool {
 
 // GetDownloadURL 获取Python版本的下载链接
 func (pd *PythonDownloader) GetDownloadURL(version, arch string) (string, error) {
-	// 构建下载URL
+	// 构建下载URL - 使用embed版本的压缩包
 	baseURL := "https://www.python.org/ftp/python/"
 	filename := pd.buildFilename(version, arch)
 	if filename == "" {
@@ -36,6 +37,26 @@ func (pd *PythonDownloader) GetDownloadURL(version, arch string) (string, error)
 	}
 	
 	return fmt.Sprintf("%s%s/%s", baseURL, version, filename), nil
+}
+
+// GetDownloadURLWithMirror 使用指定镜像获取Python版本的下载链接
+func (pd *PythonDownloader) GetDownloadURLWithMirror(version, arch, mirror string) (string, error) {
+	filename := pd.buildFilename(version, arch)
+	if filename == "" {
+		return "", ErrUnsupportedArchitecture
+	}
+	
+	// 如果镜像为空或为official，使用默认URL
+	if mirror == "" || mirror == "official" {
+		return pd.GetDownloadURL(version, arch)
+	}
+	
+	// 确保镜像URL以/结尾
+	if !strings.HasSuffix(mirror, "/") {
+		mirror += "/"
+	}
+	
+	return fmt.Sprintf("%s%s/%s", mirror, version, filename), nil
 }
 
 // buildFilename 构建Python版本的文件名
@@ -47,17 +68,19 @@ func (pd *PythonDownloader) buildFilename(version, architecture string) string {
 		return ""
 	}
 	
-	// 根据操作系统构建文件名
+	// 根据操作系统构建文件名 - 使用embed版本的压缩包
 	switch os {
 	case "windows":
 		if arch == "amd64" {
-			return fmt.Sprintf("python-%s-amd64.exe", version)
+			return fmt.Sprintf("python-%s-embed-amd64.zip", version)
 		} else if arch == "386" {
-			return fmt.Sprintf("python-%s.exe", version)
+			return fmt.Sprintf("python-%s-embed-win32.zip", version)
 		}
 	case "darwin":
-		return fmt.Sprintf("python-%s-macos11.pkg", version)
+		// macOS使用tgz压缩包
+		return fmt.Sprintf("Python-%s.tgz", version)
 	case "linux":
+		// Linux使用tgz压缩包
 		return fmt.Sprintf("Python-%s.tgz", version)
 	}
 	
@@ -82,11 +105,43 @@ func (pd *PythonDownloader) normalizeArchitecture(arch string) string {
 
 // Download 下载并安装Python版本
 func (pd *PythonDownloader) Download(version, arch string, callback ProgressCallback) error {
+	return pd.DownloadWithClient(version, arch, callback, nil)
+}
+
+// DownloadWithClient 使用指定HTTP客户端下载并安装Python版本
+func (pd *PythonDownloader) DownloadWithClient(version, arch string, callback ProgressCallback, httpClient *http.Client) error {
+	return pd.DownloadWithClientAndContext(context.Background(), version, arch, callback, httpClient)
+}
+
+// DownloadWithMirror 使用指定镜像下载Python版本
+func (pd *PythonDownloader) DownloadWithMirror(version, arch, mirror string, callback ProgressCallback) error {
+	return pd.DownloadWithMirrorAndContext(context.Background(), version, arch, mirror, callback, nil)
+}
+
+// DownloadWithMirrorAndContext 使用指定镜像、HTTP客户端和context下载Python版本
+func (pd *PythonDownloader) DownloadWithMirrorAndContext(ctx context.Context, version, arch, mirror string, callback ProgressCallback, httpClient *http.Client) error {
+	// 获取下载URL
+	downloadURL, err := pd.GetDownloadURLWithMirror(version, arch, mirror)
+	if err != nil {
+		return fmt.Errorf("获取下载链接失败: %w", err)
+	}
+
+	return pd.downloadAndExtract(ctx, downloadURL, version, arch, callback, httpClient)
+}
+
+// DownloadWithClientAndContext 使用指定HTTP客户端和context下载并安装Python版本
+func (pd *PythonDownloader) DownloadWithClientAndContext(ctx context.Context, version, arch string, callback ProgressCallback, httpClient *http.Client) error {
 	// 获取下载URL
 	downloadURL, err := pd.GetDownloadURL(version, arch)
 	if err != nil {
 		return fmt.Errorf("获取下载链接失败: %w", err)
 	}
+
+	return pd.downloadAndExtract(ctx, downloadURL, version, arch, callback, httpClient)
+}
+
+// downloadAndExtract 下载并解压文件的通用方法
+func (pd *PythonDownloader) downloadAndExtract(ctx context.Context, downloadURL, version, arch string, callback ProgressCallback, httpClient *http.Client) error {
 
 	// 确保目标目录存在
 	targetDir := filepath.Join(pd.BaseDir, "python", version)
@@ -113,18 +168,17 @@ func (pd *PythonDownloader) Download(version, arch string, callback ProgressCall
 	}
 
 	// 下载文件
-	err = DownloadFileWithProgress(downloadURL, targetPath, callback)
+	err := DownloadFileWithProgressAndContext(ctx, downloadURL, targetPath, callback, httpClient)
 	if err != nil {
 		return fmt.Errorf("下载失败: %w", err)
 	}
 
-	// 根据文件类型处理安装
-	if strings.HasSuffix(filename, ".exe") {
-		// Windows安装程序
-		err = pd.installWindowsExecutable(targetPath, targetDir)
-	} else if strings.HasSuffix(filename, ".zip") || strings.HasSuffix(filename, ".tgz") || strings.HasSuffix(filename, ".tar.gz") || strings.HasSuffix(filename, ".pkg") {
+	// 解压压缩包到目标目录
+	if strings.HasSuffix(filename, ".zip") || strings.HasSuffix(filename, ".tgz") || strings.HasSuffix(filename, ".tar.gz") {
 		// 解压文件
 		err = pd.ExtractArchive(targetPath, targetDir)
+	} else {
+		return fmt.Errorf("不支持的文件格式: %s", filename)
 	}
 
 	if err != nil {
@@ -134,42 +188,9 @@ func (pd *PythonDownloader) Download(version, arch string, callback ProgressCall
 	return nil
 }
 
-// installWindowsExecutable 安装Windows可执行文件
-func (pd *PythonDownloader) installWindowsExecutable(exePath, installPath string) error {
-	// 对于Windows的.exe安装程序，我们需要以静默模式运行
-	// 这里暂时只是复制文件到目标目录
-	// 实际使用中可能需要运行安装程序
-	
-	// 确保安装目录存在
-	if err := EnsureDir(installPath); err != nil {
-		return fmt.Errorf("创建安装目录失败: %w", err)
-	}
-	
-	// 复制安装程序到目标目录
-	targetPath := filepath.Join(installPath, filepath.Base(exePath))
-	
-	// 这里应该运行安装程序，但为了简化，我们只是复制文件
-	src, err := os.Open(exePath)
-	if err != nil {
-		return fmt.Errorf("打开源文件失败: %w", err)
-	}
-	defer src.Close()
-	
-	dst, err := os.Create(targetPath)
-	if err != nil {
-		return fmt.Errorf("创建目标文件失败: %w", err)
-	}
-	defer dst.Close()
-	
-	_, err = dst.ReadFrom(src)
-	if err != nil {
-		return fmt.Errorf("复制文件失败: %w", err)
-	}
-	
-	return nil
-}
 
-// ExtractArchive 解压Python安装包
+
+// ExtractArchive 解压Python压缩包
 func (pd *PythonDownloader) ExtractArchive(archivePath, targetDir string) error {
 	// 确保提取目录存在
 	if err := EnsureDir(targetDir); err != nil {
@@ -181,8 +202,6 @@ func (pd *PythonDownloader) ExtractArchive(archivePath, targetDir string) error 
 		return pd.extractZip(archivePath, targetDir)
 	} else if strings.HasSuffix(archivePath, ".tgz") || strings.HasSuffix(archivePath, ".tar.gz") {
 		return pd.extractTar(archivePath, targetDir)
-	} else if strings.HasSuffix(archivePath, ".pkg") {
-		return pd.extractPkg(archivePath, targetDir)
 	}
 	
 	return ErrUnsupportedArchive
@@ -197,14 +216,7 @@ func (pd *PythonDownloader) extractZip(zipPath, targetDir string) error {
 
 // extractTar 解压tar文件
 func (pd *PythonDownloader) extractTar(tarPath, targetDir string) error {
-	// 这里可以实现tar解压逻辑
-	// 由于当前主要针对Windows，暂时返回错误
-	return fmt.Errorf("tar解压暂未实现")
-}
-
-// extractPkg 处理macOS的pkg文件
-func (pd *PythonDownloader) extractPkg(pkgPath, targetDir string) error {
-	// 这里可以实现pkg文件处理逻辑
-	// 由于当前主要针对Windows，暂时返回错误
-	return fmt.Errorf("pkg文件处理暂未实现")
+	// 使用Go下载器的tar.gz解压逻辑
+	goDownloader := NewGoDownloader("")
+	return goDownloader.extractTarGz(tarPath, targetDir)
 }

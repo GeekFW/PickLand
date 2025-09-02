@@ -66,6 +66,11 @@ func (n *NodeVersionFetcher) FetchVersions() ([]string, error) {
 	return n.parseVersions(nodeReleases), nil
 }
 
+// SetHTTPClient 设置HTTP客户端
+func (n *NodeVersionFetcher) SetHTTPClient(client HTTPClient) {
+	n.httpClient = client
+}
+
 // parseVersions 解析版本信息
 func (n *NodeVersionFetcher) parseVersions(releases []NodeRelease) []string {
 	var versions []string

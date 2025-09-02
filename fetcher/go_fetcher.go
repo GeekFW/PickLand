@@ -23,6 +23,11 @@ func NewGoVersionFetcher(httpClient HTTPClient) *GoVersionFetcher {
 	}
 }
 
+// SetHTTPClient 设置HTTP客户端
+func (g *GoVersionFetcher) SetHTTPClient(httpClient HTTPClient) {
+	g.httpClient = httpClient
+}
+
 // GetToolName 获取工具名称
 func (g *GoVersionFetcher) GetToolName() string {
 	return "go"

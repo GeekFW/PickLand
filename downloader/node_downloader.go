@@ -1,7 +1,9 @@
 package downloader
 
 import (
+	"context"
 	"fmt"
+	"net/http"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -40,6 +42,31 @@ func (nd *NodeDownloader) GetDownloadURL(version, arch string) (string, error) {
 	}
 	
 	return fmt.Sprintf("%s%s/%s", baseURL, version, filename), nil
+}
+
+// GetDownloadURLWithMirror 使用指定镜像获取Node.js版本的下载链接
+func (nd *NodeDownloader) GetDownloadURLWithMirror(version, arch, mirror string) (string, error) {
+	filename := nd.buildFilename(version, arch)
+	if filename == "" {
+		return "", ErrUnsupportedArchitecture
+	}
+	
+	// 如果镜像为空或为official，使用默认URL
+	if mirror == "" || mirror == "official" {
+		return nd.GetDownloadURL(version, arch)
+	}
+	
+	// 确保版本号格式正确
+	if !strings.HasPrefix(version, "v") {
+		version = "v" + version
+	}
+	
+	// 确保镜像URL以/结尾
+	if !strings.HasSuffix(mirror, "/") {
+		mirror += "/"
+	}
+	
+	return fmt.Sprintf("%s%s/%s", mirror, version, filename), nil
 }
 
 // buildFilename 构建Node.js版本的文件名
@@ -87,12 +114,43 @@ func (nd *NodeDownloader) normalizeArchitecture(arch string) string {
 
 // Download 下载并安装Node.js版本
 func (nd *NodeDownloader) Download(version, arch string, callback ProgressCallback) error {
+	return nd.DownloadWithClient(version, arch, callback, nil)
+}
+
+// DownloadWithClient 使用指定HTTP客户端下载并安装Node.js版本
+func (nd *NodeDownloader) DownloadWithClient(version, arch string, callback ProgressCallback, httpClient *http.Client) error {
+	return nd.DownloadWithClientAndContext(context.Background(), version, arch, callback, httpClient)
+}
+
+// DownloadWithMirror 使用指定镜像下载Node.js版本
+func (nd *NodeDownloader) DownloadWithMirror(version, arch, mirror string, callback ProgressCallback) error {
+	return nd.DownloadWithMirrorAndContext(context.Background(), version, arch, mirror, callback, nil)
+}
+
+// DownloadWithMirrorAndContext 使用指定镜像、HTTP客户端和context下载Node.js版本
+func (nd *NodeDownloader) DownloadWithMirrorAndContext(ctx context.Context, version, arch, mirror string, callback ProgressCallback, httpClient *http.Client) error {
+	// 获取下载URL
+	downloadURL, err := nd.GetDownloadURLWithMirror(version, arch, mirror)
+	if err != nil {
+		return fmt.Errorf("获取下载链接失败: %w", err)
+	}
+
+	return nd.downloadAndExtract(ctx, downloadURL, version, arch, callback, httpClient)
+}
+
+// DownloadWithClientAndContext 使用指定HTTP客户端和context下载并安装Node.js版本
+func (nd *NodeDownloader) DownloadWithClientAndContext(ctx context.Context, version, arch string, callback ProgressCallback, httpClient *http.Client) error {
 	// 获取下载URL
 	downloadURL, err := nd.GetDownloadURL(version, arch)
 	if err != nil {
 		return fmt.Errorf("获取下载链接失败: %w", err)
 	}
 
+	return nd.downloadAndExtract(ctx, downloadURL, version, arch, callback, httpClient)
+}
+
+// downloadAndExtract 下载并解压文件的通用方法
+func (nd *NodeDownloader) downloadAndExtract(ctx context.Context, downloadURL, version, arch string, callback ProgressCallback, httpClient *http.Client) error {
 	// 确保目标目录存在
 	targetDir := filepath.Join(nd.BaseDir, "node", version)
 	if err := EnsureDir(targetDir); err != nil {
@@ -118,7 +176,7 @@ func (nd *NodeDownloader) Download(version, arch string, callback ProgressCallba
 	}
 
 	// 下载文件
-	err = DownloadFileWithProgress(downloadURL, targetPath, callback)
+	err := DownloadFileWithProgressAndContext(ctx, downloadURL, targetPath, callback, httpClient)
 	if err != nil {
 		return fmt.Errorf("下载失败: %w", err)
 	}

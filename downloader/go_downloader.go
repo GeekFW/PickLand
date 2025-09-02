@@ -2,8 +2,10 @@ package downloader
 
 import (
 	"archive/zip"
+	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -37,6 +39,26 @@ func (gd *GoDownloader) GetDownloadURL(version, arch string) (string, error) {
 	}
 	
 	return baseURL + filename, nil
+}
+
+// GetDownloadURLWithMirror 使用指定镜像获取Go版本的下载链接
+func (gd *GoDownloader) GetDownloadURLWithMirror(version, arch, mirror string) (string, error) {
+	filename := gd.buildFilename(version, arch)
+	if filename == "" {
+		return "", ErrUnsupportedArchitecture
+	}
+	
+	// 如果镜像为空或为official，使用默认URL
+	if mirror == "" || mirror == "official" {
+		return gd.GetDownloadURL(version, arch)
+	}
+	
+	// 确保镜像URL以/结尾
+	if !strings.HasSuffix(mirror, "/") {
+		mirror += "/"
+	}
+	
+	return mirror + filename, nil
 }
 
 // buildFilename 构建Go版本的文件名
@@ -85,12 +107,43 @@ func (gd *GoDownloader) normalizeArchitecture(arch string) string {
 
 // Download 下载并安装Go版本
 func (gd *GoDownloader) Download(version, arch string, callback ProgressCallback) error {
+	return gd.DownloadWithClient(version, arch, callback, nil)
+}
+
+// DownloadWithClient 使用指定HTTP客户端下载并安装Go版本
+func (gd *GoDownloader) DownloadWithClient(version, arch string, callback ProgressCallback, httpClient *http.Client) error {
+	return gd.DownloadWithClientAndContext(context.Background(), version, arch, callback, httpClient)
+}
+
+// DownloadWithMirror 使用指定镜像下载Go版本
+func (gd *GoDownloader) DownloadWithMirror(version, arch, mirror string, callback ProgressCallback) error {
+	return gd.DownloadWithMirrorAndContext(context.Background(), version, arch, mirror, callback, nil)
+}
+
+// DownloadWithMirrorAndContext 使用指定镜像、HTTP客户端和context下载Go版本
+func (gd *GoDownloader) DownloadWithMirrorAndContext(ctx context.Context, version, arch, mirror string, callback ProgressCallback, httpClient *http.Client) error {
+	// 获取下载URL
+	downloadURL, err := gd.GetDownloadURLWithMirror(version, arch, mirror)
+	if err != nil {
+		return fmt.Errorf("获取下载链接失败: %w", err)
+	}
+
+	return gd.downloadAndExtract(ctx, downloadURL, version, arch, callback, httpClient)
+}
+
+// DownloadWithClientAndContext 使用指定HTTP客户端和context下载并安装Go版本
+func (gd *GoDownloader) DownloadWithClientAndContext(ctx context.Context, version, arch string, callback ProgressCallback, httpClient *http.Client) error {
 	// 获取下载URL
 	downloadURL, err := gd.GetDownloadURL(version, arch)
 	if err != nil {
 		return fmt.Errorf("获取下载链接失败: %w", err)
 	}
 
+	return gd.downloadAndExtract(ctx, downloadURL, version, arch, callback, httpClient)
+}
+
+// downloadAndExtract 下载并解压文件的通用方法
+func (gd *GoDownloader) downloadAndExtract(ctx context.Context, downloadURL, version, arch string, callback ProgressCallback, httpClient *http.Client) error {
 	// 确保目标目录存在
 	targetDir := filepath.Join(gd.BaseDir, "go", version)
 	if err := EnsureDir(targetDir); err != nil {
@@ -116,7 +169,7 @@ func (gd *GoDownloader) Download(version, arch string, callback ProgressCallback
 	}
 
 	// 下载文件
-	err = DownloadFileWithProgress(downloadURL, targetPath, callback)
+	err := DownloadFileWithProgressAndContext(ctx, downloadURL, targetPath, callback, httpClient)
 	if err != nil {
 		return fmt.Errorf("下载失败: %w", err)
 	}

@@ -3,6 +3,7 @@ package fetcher
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -12,6 +13,17 @@ type VersionFetcher interface {
 	FetchVersions() ([]string, error)
 	// GetToolName 获取工具名称
 	GetToolName() string
+	// SetHTTPClient 设置HTTP客户端
+	SetHTTPClient(client HTTPClient)
+}
+
+// ProxyConfig 代理配置
+type ProxyConfig struct {
+	Enabled  bool   `json:"enabled"`  // 是否启用代理
+	Host     string `json:"host"`     // 代理主机
+	Port     string `json:"port"`     // 代理端口
+	Username string `json:"username"` // 代理用户名
+	Password string `json:"password"` // 代理密码
 }
 
 // HTTPClient HTTP客户端接口，便于测试
@@ -28,7 +40,34 @@ type DefaultHTTPClient struct {
 func NewDefaultHTTPClient() *DefaultHTTPClient {
 	return &DefaultHTTPClient{
 		client: &http.Client{
+			// 版本获取请求通常较快，保持20秒超时
 			Timeout: 20 * time.Second,
+		},
+	}
+}
+
+// NewDefaultHTTPClientWithProxy 创建带代理的HTTP客户端
+func NewDefaultHTTPClientWithProxy(proxyConfig *ProxyConfig) *DefaultHTTPClient {
+	transport := &http.Transport{}
+	
+	if proxyConfig != nil && proxyConfig.Enabled && proxyConfig.Host != "" && proxyConfig.Port != "" {
+		proxyURL := &url.URL{
+			Scheme: "http",
+			Host:   proxyConfig.Host + ":" + proxyConfig.Port,
+		}
+		
+		if proxyConfig.Username != "" && proxyConfig.Password != "" {
+			proxyURL.User = url.UserPassword(proxyConfig.Username, proxyConfig.Password)
+		}
+		
+		transport.Proxy = http.ProxyURL(proxyURL)
+	}
+	
+	return &DefaultHTTPClient{
+		client: &http.Client{
+			Transport: transport,
+			// 版本获取请求通常较快，保持20秒超时
+			Timeout:   20 * time.Second,
 		},
 	}
 }

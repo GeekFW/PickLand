@@ -4,7 +4,13 @@ import {main} from '../models';
 
 export function AddToPath():Promise<void>;
 
+export function CancelDownload(arg1:string):Promise<void>;
+
+export function CheckAdminPrivilege():Promise<Record<string, any>>;
+
 export function CheckPathEnvironment():Promise<boolean>;
+
+export function DeactivateVersion(arg1:string):Promise<void>;
 
 export function GetAppState():Promise<main.AppState>;
 
@@ -20,13 +26,19 @@ export function GetGoVersions():Promise<Array<string>>;
 
 export function GetInstalledVersions(arg1:string):Promise<Array<string>>;
 
+export function GetMirrors(arg1:string):Promise<Record<string, string>>;
+
+export function GetProxyConfig():Promise<main.ProxyConfig>;
+
 export function GetSettings():Promise<main.Settings>;
 
 export function GetToolState(arg1:string):Promise<main.ToolState>;
 
 export function GetTools():Promise<Array<main.Tool>>;
 
-export function InstallVersion(arg1:string,arg2:string,arg3:Array<string>):Promise<void>;
+export function InstallVersion(arg1:string,arg2:string,arg3:string,arg4:string):Promise<void>;
+
+export function IsRunningAsAdmin():Promise<boolean>;
 
 export function IsVersionInstalled(arg1:string,arg2:string):Promise<boolean>;
 
@@ -34,8 +46,12 @@ export function RemoveFromPath():Promise<void>;
 
 export function SetProxy(arg1:string):Promise<void>;
 
+export function SetProxyConfig(arg1:main.ProxyConfig):Promise<void>;
+
 export function SwitchVersion(arg1:string,arg2:string):Promise<void>;
 
 export function UninstallVersion(arg1:string,arg2:string):Promise<void>;
+
+export function UpdateMirrors(arg1:string,arg2:Record<string, string>):Promise<void>;
 
 export function UpdateSettings(arg1:main.Settings):Promise<void>;
